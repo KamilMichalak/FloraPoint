@@ -212,7 +212,7 @@ namespace FloraPointAPI.Controllers
         /// Deletes a photo by its ID
         /// </summary>
         /// <remarks>
-        /// Checks if the user is the creator of the photo.
+        /// Checks if the user is the creator of the photo or an administrator.
         /// If authorized, it deletes both the photo metadata and the associated image document.
         /// </remarks>
         /// <param name="id">The unique identifier of the photo to delete</param>
@@ -241,12 +241,15 @@ namespace FloraPointAPI.Controllers
                 return NotFound(new ErrorDto { Message = "Nie znaleziono zdjęcia o podanym ID." });
             }
 
-            if (photo.UserId != userId)
+            var adminClaim = User.FindFirst("admin")?.Value;
+            bool isAdmin = bool.TryParse(adminClaim, out var val) && val;
+
+            if (photo.UserId != userId && !isAdmin)
             {
                 return StatusCode(StatusCodes.Status403Forbidden, new ErrorDto { Message = "Brak uprawnień." });
             }
 
-            await _photoService.DeletePhotoAsync(id, userId);
+            await _photoService.DeletePhotoAsync(id, userId, isAdmin);
             return Ok(new { message = "Zdjęcie zostało pomyślnie usunięte." });
         }
 
