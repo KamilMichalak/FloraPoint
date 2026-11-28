@@ -50,6 +50,13 @@ namespace FloraPointAPI
                     };
                 });
 
+
+            builder.Services.AddAuthorizationBuilder()
+            .AddPolicy("AdminOnly", policy =>
+                policy.RequireAssertion(context =>
+                    context.User.HasClaim(c => c.Type == "admin" && bool.TryParse(c.Value, out var isAdmin) && isAdmin)));
+
+
             //rejestracja serwisów
             builder.Services.AddControllers();
             builder.Services.AddEndpointsApiExplorer();

@@ -202,7 +202,7 @@ namespace FloraPointAPI.Services
             return true;
         }
 
-        public async Task<bool> DeletePhotoAsync(string photoId, string userId)
+        public async Task<bool> DeletePhotoAsync(string photoId, string userId, bool isAdmin = false)
         {
             DocumentReference docRef = _firestoreDb.Collection("Photos").Document(photoId);
             DocumentSnapshot snapshot = await docRef.GetSnapshotAsync();
@@ -211,8 +211,8 @@ namespace FloraPointAPI.Services
 
             Photo photo = snapshot.ConvertTo<Photo>();
 
-            //tylko ten kto stworzył może usunąć
-            if (photo.UserId != userId)
+            //tylko ten kto stworzył/admin może usunąć
+            if (!isAdmin && photo.UserId != userId)
             {
                 return false;
             }
