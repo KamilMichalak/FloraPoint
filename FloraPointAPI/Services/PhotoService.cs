@@ -136,7 +136,7 @@ namespace FloraPointAPI.Services
             return photos.ToList();
         }
 
-        public async Task<string> AddPhotoAsync(CreatePhotoDto dto)
+        public async Task<string> AddPhotoAsync(CreatePhotoDto dto, string userId, string species)
         {
             string base64String = string.Empty;
 
@@ -157,8 +157,8 @@ namespace FloraPointAPI.Services
             var photo = new Photo
             {
                 PlantId = dto.PlantId,
-                UserId = dto.UserId,
-                Species = dto.Species,
+                UserId = userId,
+                Species = species,
                 ImageId = imageDocRef.Id,
                 Location = dto.Location,
                 Geohash = calculatedGeohash,
