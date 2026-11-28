@@ -1,6 +1,7 @@
 ﻿using FloraPointAPI.DTOs;
 using FloraPointAPI.Models;
 using FloraPointAPI.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FloraPointAPI.Controllers
@@ -135,6 +136,7 @@ namespace FloraPointAPI.Controllers
         /// <response code="400">When data is invalid or file is missing.</response>
         /// <response code="404">When the specified plant does not exist.</response>
         [HttpPost]
+        [Authorize]
         [ProducesResponseType(typeof(Photo), StatusCodes.Status201Created)]
         [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status404NotFound)]
@@ -169,6 +171,7 @@ namespace FloraPointAPI.Controllers
         /// <response code="400">When UserId is missing or photo was already reported by this user.</response>
         /// <response code="404">When the photo does not exist.</response>
         [HttpPost("{id}/report")]
+        [Authorize]
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status404NotFound)]
@@ -209,6 +212,7 @@ namespace FloraPointAPI.Controllers
         /// <response code="403">When the user does not have permission to delete the photo.</response>
         /// <response code="404">When the photo does not exist.</response>
         [HttpDelete("{id}")]
+        [Authorize]
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status403Forbidden)]
