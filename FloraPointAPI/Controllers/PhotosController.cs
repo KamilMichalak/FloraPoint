@@ -130,18 +130,27 @@ namespace FloraPointAPI.Controllers
         /// Compresses the uploaded image file, converts it to Base64, and saves it in a separate 'Images' collection. 
         /// Automatically encodes the location into a level-7 geohash for spatial queries.
         /// </remarks>
-        /// <param name="photoDto">Form containing image, plant ID, user ID, species, and location</param>
+        /// <param name="photoDto">Form containing image, plant ID, and location</param>
         /// <returns>Created photo object.</returns>
         /// <response code="201">Returns the created photo.</response>
         /// <response code="400">When data is invalid or file is missing.</response>
+        /// <response code="401">When the user is not authenticated.</response>
         /// <response code="404">When the specified plant does not exist.</response>
         [HttpPost]
         [Authorize]
         [ProducesResponseType(typeof(Photo), StatusCodes.Status201Created)]
         [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> CreatePhoto([FromForm] CreatePhotoDto photoDto)
         {
+
+            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized(new ErrorDto { Message = "Brak autoryzacji." });
+            }
+
             if (photoDto == null || photoDto.ImageFile == null || photoDto.ImageFile.Length == 0)
             {
                 return BadRequest(new ErrorDto { Message = "Nieprawidłowe dane lub brak pliku." });
@@ -155,7 +164,7 @@ namespace FloraPointAPI.Controllers
             }
 
        
-            var createdId = await _photoService.AddPhotoAsync(photoDto);
+            var createdId = await _photoService.AddPhotoAsync(photoDto, userId, plantExists.Species);
             var createdPhoto = await _photoService.GetPhotoByIdAsync(createdId);
 
             return CreatedAtAction(nameof(GetPhotoById), new { id = createdId }, createdPhoto);
@@ -165,21 +174,23 @@ namespace FloraPointAPI.Controllers
         /// Reports a photo
         /// </summary>
         /// <param name="id">The identifier of the photo to report</param>
-        /// <param name="actionDto">Object containing the user ID of the reporter</param>
         /// <returns>Success message.</returns>
         /// <response code="200">When the photo is successfully reported.</response>
-        /// <response code="400">When UserId is missing or photo was already reported by this user.</response>
+        /// <response code="400">When the photo was already reported by this user.</response>
+        /// <response code="401">When the user is not authenticated.</response>
         /// <response code="404">When the photo does not exist.</response>
         [HttpPost("{id}/report")]
         [Authorize]
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> ReportPhoto(string id, [FromBody] PhotoActionDto actionDto)
+        public async Task<IActionResult> ReportPhoto(string id)
         {
-            if (string.IsNullOrWhiteSpace(actionDto.UserId))
+            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userId))
             {
-                return BadRequest(new ErrorDto { Message = "UserId jest wymagany." });
+                return Unauthorized(new ErrorDto { Message = "Brak autoryzacji." });
             }
 
             var photo = await _photoService.GetPhotoByIdAsync(id);
@@ -188,7 +199,7 @@ namespace FloraPointAPI.Controllers
                 return NotFound(new ErrorDto { Message = "Nie znaleziono zdjęcia o podanym ID." });
             }
 
-            var success = await _photoService.ReportPhotoAsync(id, actionDto.UserId);
+            var success = await _photoService.ReportPhotoAsync(id, userId);
             if (!success)
             {
                 return BadRequest(new ErrorDto { Message = "Zdjęcie zostało już wcześniej zgłoszone przez tego użytkownika." });
@@ -205,23 +216,23 @@ namespace FloraPointAPI.Controllers
         /// If authorized, it deletes both the photo metadata and the associated image document.
         /// </remarks>
         /// <param name="id">The unique identifier of the photo to delete</param>
-        /// <param name="actionDto">Object containing user ID</param>
         /// <returns>Success message.</returns>
         /// <response code="200">When the photo is successfully deleted.</response>
-        /// <response code="400">When UserId is missing.</response>
+        /// <response code="401">When the user is not authenticated.</response>
         /// <response code="403">When the user does not have permission to delete the photo.</response>
         /// <response code="404">When the photo does not exist.</response>
         [HttpDelete("{id}")]
         [Authorize]
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status403Forbidden)]
         [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> DeletePhoto(string id, [FromBody] PhotoActionDto actionDto)
+        public async Task<IActionResult> DeletePhoto(string id)
         {
-            if (string.IsNullOrWhiteSpace(actionDto.UserId))
+            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userId))
             {
-                return BadRequest(new ErrorDto { Message = "UserId jest wymagany." });
+                return Unauthorized(new ErrorDto { Message = "Brak autoryzacji." });
             }
 
             var photo = await _photoService.GetPhotoByIdAsync(id);
@@ -230,12 +241,12 @@ namespace FloraPointAPI.Controllers
                 return NotFound(new ErrorDto { Message = "Nie znaleziono zdjęcia o podanym ID." });
             }
 
-            if (photo.UserId != actionDto.UserId)
+            if (photo.UserId != userId)
             {
                 return StatusCode(StatusCodes.Status403Forbidden, new ErrorDto { Message = "Brak uprawnień." });
             }
 
-            await _photoService.DeletePhotoAsync(id, actionDto.UserId);
+            await _photoService.DeletePhotoAsync(id, userId);
             return Ok(new { message = "Zdjęcie zostało pomyślnie usunięte." });
         }
 

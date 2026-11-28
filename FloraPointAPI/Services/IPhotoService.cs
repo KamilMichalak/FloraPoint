@@ -13,7 +13,7 @@ namespace FloraPointAPI.Services
         Task<List<Photo>> GetPhotosInAreaAsync(double minLat, double maxLat, double minLng, double maxLng, List<string>? plantIds = null);
 
         //przy dodawaniu zdjecia kompresja
-        Task<string> AddPhotoAsync(CreatePhotoDto dto);
+        Task<string> AddPhotoAsync(CreatePhotoDto dto, string userId, string species);
         Task<bool> ReportPhotoAsync(string photoId, string userId);
         Task<bool> DeletePhotoAsync(string photoId, string userId);
 
