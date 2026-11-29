@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using System.IO;
+﻿using ImageMagick;
 using Microsoft.AspNetCore.Http;
 
 namespace FloraPointAPI.Services
@@ -13,61 +12,50 @@ namespace FloraPointAPI.Services
                 throw new ArgumentException("Plik jest pusty lub nieprawidłowy.", nameof(file));
             }
 
-            var tempInputPath = Path.GetTempFileName();
-            var tempOutputPath = Path.GetTempFileName() + ".jpg";
+            using var inputStream = file.OpenReadStream();
+            using var image = new MagickImage(inputStream);
 
-            try
+            //obróć do pionu
+            image.AutoOrient();
+
+            int maxDimension = 2000;
+            //zmniejsz do docelowego wymiaru
+            if (image.Width > maxDimension || image.Height > maxDimension)
             {
-                //tymczasowo zapisz na dysk
-                using (var stream = new FileStream(tempInputPath, FileMode.Create))
+                var size = new MagickGeometry((uint)maxDimension, (uint)maxDimension);
+                size.Greater = true;
+                image.Resize(size);
+            }
+
+            //zapisz jako webp
+            image.Format = MagickFormat.WebP;
+
+            uint quality = 85;
+            uint minQuality = 25;
+            int maxKb = 500;
+            byte[] compressedBytes = Array.Empty<byte>();
+
+            // zmniejszaj jakosc
+            // jesli nie uda sie osiagnac docelowego to po prostu zapisze to na jakosci 25%
+            while (quality >= minQuality)
+            {
+                image.Quality = quality;
+
+                using var memoryStream = new MemoryStream();
+                image.Write(memoryStream);
+                compressedBytes = memoryStream.ToArray();
+
+                if (compressedBytes.Length <= maxKb * 1024)
                 {
-                    await file.CopyToAsync(stream);
+                    break;
                 }
 
-                //sciezka do skryptu
-                var scriptPath = Path.Combine(Directory.GetCurrentDirectory(), "Scripts", "ImgProcessor.py");
-
-                //konfiguracja uruchomienia
-                var startInfo = new ProcessStartInfo
-                {
-                    FileName = "python",
-                    Arguments = $"\"{scriptPath}\" \"{tempInputPath}\" \"{tempOutputPath}\"",
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                };
-
-                using (var process = Process.Start(startInfo))
-                {
-                    if (process != null)
-                    {
-                        string errors = await process.StandardError.ReadToEndAsync();
-                        await process.WaitForExitAsync();
-
-                        if (process.ExitCode != 0)
-                        {
-                            throw new Exception($"Błąd kompresji: {errors}");
-                        }
-                    }
-                    else
-                    {
-                        throw new Exception("Nie udało się uruchomić procesu.");
-                    }
-                }
-
-                //konwertuj na base64
-                var compressedBytes = await File.ReadAllBytesAsync(tempOutputPath);
-                string base64Data = Convert.ToBase64String(compressedBytes);
-
-                return $"data:image/jpeg;base64,{base64Data}";
+                quality -= 15;
             }
-            finally
-            {
-                //usun pliki tymczasowe
-                if (File.Exists(tempInputPath)) File.Delete(tempInputPath);
-                if (File.Exists(tempOutputPath)) File.Delete(tempOutputPath);
-            }
+
+            // konwersja na Base64
+            string base64Data = Convert.ToBase64String(compressedBytes);
+            return $"data:image/webp;base64,{base64Data}";
         }
     }
 }
