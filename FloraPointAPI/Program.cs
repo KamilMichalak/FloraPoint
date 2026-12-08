@@ -2,6 +2,7 @@ using FirebaseAdmin;
 using FloraPointAPI.Services;
 using Google.Apis.Auth.OAuth2;
 using Google.Cloud.Firestore;
+using Grpc.Auth;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Reflection;
@@ -16,23 +17,41 @@ namespace FloraPointAPI
 
             string projectId = "florapoint-6390f";
 
-            //inicjalizacja firebase Admin SDK
+            GoogleCredential? credential = null;
+            var keyJson = Environment.GetEnvironmentVariable("FIREBASE_KEY_JSON");
             var keyPath = Path.Combine(Directory.GetCurrentDirectory(), "firebase-key.json");
-            if (File.Exists(keyPath))
-            {
-                var credential = CredentialFactory.FromFile<ServiceAccountCredential>(keyPath).ToGoogleCredential();
 
+            if (!string.IsNullOrWhiteSpace(keyJson))
+            {
+                credential = CredentialFactory.FromJson<ServiceAccountCredential>(keyJson).ToGoogleCredential();
+            }
+            else if (File.Exists(keyPath))
+            {
+                credential = CredentialFactory.FromFile<ServiceAccountCredential>(keyPath).ToGoogleCredential();
+            }
+
+            if (credential != null && FirebaseApp.DefaultInstance == null)
+            {
                 FirebaseApp.Create(new AppOptions
                 {
                     Credential = credential
                 });
             }
 
-            //rejestracja instancji bazy danych
+            // rejestracja instancji bazy danych
             builder.Services.AddSingleton(provider =>
             {
-                Environment.SetEnvironmentVariable("GOOGLE_APPLICATION_CREDENTIALS", keyPath);
-                return FirestoreDb.Create(projectId);
+                var dbBuilder = new FirestoreDbBuilder
+                {
+                    ProjectId = projectId
+                };
+
+                if (credential != null)
+                {
+                    dbBuilder.Credential = credential;
+                }
+
+                return dbBuilder.Build();
             });
 
             //autentyfikacja
