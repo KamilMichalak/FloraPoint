@@ -318,5 +318,22 @@ namespace FloraPointAPI.Services
 
             return photos.ToList();
         }
+
+
+
+        public async Task<List<Photo>> GetReportedPhotosAsync(int minReports = 1)
+        {
+            int threshold = Math.Max(1, minReports);
+
+            CollectionReference photosRef = _firestoreDb.Collection("Photos");
+            Query query = photosRef
+                .WhereGreaterThanOrEqualTo("reportCount", threshold)
+                .OrderByDescending("reportCount");
+
+            QuerySnapshot snapshot = await query.GetSnapshotAsync();
+            return snapshot.Documents.Select(doc => doc.ConvertTo<Photo>()).ToList();
+        }
+
+
     }
 }

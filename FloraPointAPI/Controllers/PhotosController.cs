@@ -325,5 +325,32 @@ namespace FloraPointAPI.Controllers
 
             return Ok(photos);
         }
+
+
+        /// <summary>
+        /// Returns all reported photos with at least the specified number of reports (Admin only)
+        /// </summary>
+        /// <param name="minReports">Minimum number of reports required for a photo to be returned (default: 1)</param>
+        /// <returns>List of reported photos, sorted by report count.</returns>
+        /// <response code="200">Returns the list of reported photos.</response>
+        /// <response code="400">When minReports is less than 1.</response>
+        /// <response code="401">When the user is not authenticated.</response>
+        /// <response code="403">When the user is not the administrator.</response>
+        [HttpGet("reported")]
+        [Authorize(Policy = "AdminOnly")]
+        [ProducesResponseType(typeof(List<Photo>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> GetReportedPhotos([FromQuery] int minReports = 1)
+        {
+            if (minReports < 1)
+            {
+                return BadRequest(new ErrorDto { Message = "Parametr minReports musi być większy lub równy 1." });
+            }
+
+            var reportedPhotos = await _photoService.GetReportedPhotosAsync(minReports);
+            return Ok(reportedPhotos);
+        }
     }
 }

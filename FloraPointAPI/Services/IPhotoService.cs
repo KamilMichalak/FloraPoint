@@ -21,5 +21,9 @@ namespace FloraPointAPI.Services
 
         Task<List<Photo>> GetPhotosInRadiusAsync(double centerLat, double centerLng, double radius, List<string>? plantIds = null);
 
+
+
+        Task<List<Photo>> GetReportedPhotosAsync(int minReports = 1);
+
     }
 }
