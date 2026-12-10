@@ -350,6 +350,68 @@ namespace FloraPointAPI.Services
             return true;
         }
 
+        public async Task<List<SpeciesPhotoCountDto>> GetPhotoCountBySpeciesAsync(DateTime? startDate = null, DateTime? endDate = null, List<string>? plantIds = null, bool groupByMonth = false)
+        {
+            CollectionReference photosRef = _firestoreDb.Collection("Photos");
+            Query query = photosRef;
+
+            if (startDate.HasValue)
+            {
+                // obsługa stref czasowych
+                var s = startDate.Value;
+                DateTime utcStart = s.Kind == DateTimeKind.Unspecified? DateTime.SpecifyKind(s, DateTimeKind.Utc) : s.ToUniversalTime();
+                query = query.WhereGreaterThanOrEqualTo("createdAt", utcStart);
+            }
+
+            if (endDate.HasValue)
+            {
+                var e = endDate.Value;
+                DateTime utcEnd = e.Kind == DateTimeKind.Unspecified? DateTime.SpecifyKind(e, DateTimeKind.Utc): e.ToUniversalTime();
+                query = query.WhereLessThanOrEqualTo("createdAt", utcEnd);
+            }
+
+            QuerySnapshot snapshot = await query.GetSnapshotAsync();
+
+            var normalizedPlantIds = plantIds?
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .Distinct()
+                .ToHashSet();
+
+            var photos = snapshot.Documents
+                .Select(doc => doc.ConvertTo<Photo>())
+                .Where(p => !string.IsNullOrWhiteSpace(p.Species))
+                .Where(p => normalizedPlantIds == null || normalizedPlantIds.Count == 0 || normalizedPlantIds.Contains(p.PlantId));
+
+            if (groupByMonth)
+            {
+                return photos
+                    .GroupBy(p => new
+                    {
+                        p.Species,
+                        Month = p.CreatedAt.ToUniversalTime().ToString("yyyy-MM")
+                    })
+                    .Select(g => new SpeciesPhotoCountDto
+                    {
+                        Species = g.Key.Species,
+                        Month = g.Key.Month,
+                        Count = g.Count()
+                    })
+                    .OrderBy(x => x.Month)
+                    .ThenByDescending(x => x.Count)
+                    .ToList();
+            }
+
+            return photos
+                .GroupBy(p => p.Species)
+                .Select(g => new SpeciesPhotoCountDto
+                {
+                    Species = g.Key,
+                    Month = null,
+                    Count = g.Count()
+                })
+                .OrderByDescending(x => x.Count)
+                .ToList();
+        }
 
     }
 }

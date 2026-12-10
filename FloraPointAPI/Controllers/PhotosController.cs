@@ -361,10 +361,10 @@ namespace FloraPointAPI.Controllers
         /// <returns>Success message.</returns>
         /// <response code="200">When reports are successfully dismissed.</response>
         /// <response code="401">When the user is not authenticated.</response>
-        /// <response code="403">When the user is not the administratos.</response>
+        /// <response code="403">When the user is not the administrator.</response>
         /// <response code="404">When the photo does not exist.</response>
         [HttpPost("{id}/dismiss-reports")]
-        //[Authorize(Policy = "AdminOnly")]
+        [Authorize(Policy = "AdminOnly")]
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status403Forbidden)]
@@ -378,6 +378,51 @@ namespace FloraPointAPI.Controllers
             }
 
             return Ok(new { message = "Zgłoszenia dla tego zdjęcia zostały unieważnione." });
+        }
+
+        /// <summary>
+        /// Returns the count of photos added per species, optionally filtered by date range, selected plant IDs, and grouped by month
+        /// </summary>
+        /// <param name="startDate">Optional start of the time range (UTC / ISO 8601)</param>
+        /// <param name="endDate">Optional end of the time range (UTC / ISO 8601)</param>
+        /// <param name="plantIds">Optional list of plant IDs to filter by selected plants</param>
+        /// <param name="groupByMonth">If true, groups results by year-month (YYYY-MM)</param>
+        /// <returns>List of species photo counts.</returns>
+        /// <response code="200">Returns the aggregated counts.</response>
+        /// <response code="400">When startDate is later than endDate or any plantId does not exist.</response>
+        [HttpGet("stats/species-count")]
+        [ProducesResponseType(typeof(List<SpeciesPhotoCountDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> GetSpeciesPhotoCount(
+            [FromQuery] DateTime? startDate = null,
+            [FromQuery] DateTime? endDate = null,
+            [FromQuery] List<string>? plantIds = null,
+            [FromQuery] bool groupByMonth = false)
+        {
+            if (startDate.HasValue && endDate.HasValue && startDate.Value > endDate.Value)
+            {
+                return BadRequest(new ErrorDto { Message = "Data początkowa nie może być późniejsza niż data końcowa." });
+            }
+
+            var filteredIds = plantIds?
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .Distinct()
+                .ToList();
+
+            if (filteredIds != null && filteredIds.Any())
+            {
+                foreach (var id in filteredIds)
+                {
+                    var plantExists = await _plantService.GetPlantByIdAsync(id);
+                    if (plantExists == null)
+                    {
+                        return BadRequest(new ErrorDto { Message = $"Nie znaleziono rośliny o ID: {id}." });
+                    }
+                }
+            }
+
+            var stats = await _photoService.GetPhotoCountBySpeciesAsync(startDate, endDate, filteredIds, groupByMonth);
+            return Ok(stats);
         }
     }
 }
