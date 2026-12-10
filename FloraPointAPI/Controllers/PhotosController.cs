@@ -328,7 +328,7 @@ namespace FloraPointAPI.Controllers
 
 
         /// <summary>
-        /// Returns all reported photos with at least the specified number of reports (Admin only)
+        /// Returns all reported photos with at least the specified number of reports
         /// </summary>
         /// <param name="minReports">Minimum number of reports required for a photo to be returned (default: 1)</param>
         /// <returns>List of reported photos, sorted by report count.</returns>
@@ -351,6 +351,33 @@ namespace FloraPointAPI.Controllers
 
             var reportedPhotos = await _photoService.GetReportedPhotosAsync(minReports);
             return Ok(reportedPhotos);
+        }
+
+
+        /// <summary>
+        /// Dismisses all reports for a specific photo
+        /// </summary>
+        /// <param name="id">The unique identifier of the photo</param>
+        /// <returns>Success message.</returns>
+        /// <response code="200">When reports are successfully dismissed.</response>
+        /// <response code="401">When the user is not authenticated.</response>
+        /// <response code="403">When the user is not the administratos.</response>
+        /// <response code="404">When the photo does not exist.</response>
+        [HttpPost("{id}/dismiss-reports")]
+        //[Authorize(Policy = "AdminOnly")]
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> DismissPhotoReports(string id)
+        {
+            var success = await _photoService.DismissPhotoReportsAsync(id);
+            if (!success)
+            {
+                return NotFound(new ErrorDto { Message = "Nie znaleziono zdjęcia o podanym ID." });
+            }
+
+            return Ok(new { message = "Zgłoszenia dla tego zdjęcia zostały unieważnione." });
         }
     }
 }

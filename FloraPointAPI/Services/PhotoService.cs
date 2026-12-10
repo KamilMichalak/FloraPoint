@@ -44,7 +44,7 @@ namespace FloraPointAPI.Services
             return snapshot.Documents.Select(doc => doc.ConvertTo<Photo>()).ToList();
         }
 
-        public async Task<List<Photo>> GetPhotosInAreaAsync(double minLat,double maxLat,double minLng,double maxLng,List<string>? plantIds = null)
+        public async Task<List<Photo>> GetPhotosInAreaAsync(double minLat, double maxLat, double minLng, double maxLng, List<string>? plantIds = null)
         {
 
             CollectionReference photosRef = _firestoreDb.Collection("Photos");
@@ -55,17 +55,17 @@ namespace FloraPointAPI.Services
             double midLat = (minLat + maxLat) / 2;
             double midLng = (minLng + maxLng) / 2;
             double lat = (maxLat - minLat) * 111000; // na metry
-            double lng = (maxLng - minLng) * 111000 *Math.Cos(midLat * Math.PI / 180.0);
-            double diagonal = Math.Sqrt((lat * lat)+(lng * lng));
+            double lng = (maxLng - minLng) * 111000 * Math.Cos(midLat * Math.PI / 180.0);
+            double diagonal = Math.Sqrt((lat * lat) + (lng * lng));
             double radius = diagonal / 2.0;
 
-            
+
             var radiusHasher = new RadiusHasher();
             int precision = 1;
             HashSet<string> hashes = new HashSet<string>();
 
-            
-            while (precision< 7)
+
+            while (precision < 7)
             {
                 var newHashes = radiusHasher.GetHashes(midLat, midLng, radius, precision + 1);
 
@@ -332,6 +332,22 @@ namespace FloraPointAPI.Services
 
             QuerySnapshot snapshot = await query.GetSnapshotAsync();
             return snapshot.Documents.Select(doc => doc.ConvertTo<Photo>()).ToList();
+        }
+
+        public async Task<bool> DismissPhotoReportsAsync(string photoId)
+        {
+            DocumentReference docRef = _firestoreDb.Collection("Photos").Document(photoId);
+            DocumentSnapshot snapshot = await docRef.GetSnapshotAsync();
+
+            if (!snapshot.Exists) return false;
+
+            await docRef.UpdateAsync(new Dictionary<string, object>
+            {
+                { "reportedBy", new List<string>() },
+                { "reportCount", 0 }
+            });
+
+            return true;
         }
 
 

@@ -24,6 +24,7 @@ namespace FloraPointAPI.Services
 
 
         Task<List<Photo>> GetReportedPhotosAsync(int minReports = 1);
+        Task<bool> DismissPhotoReportsAsync(string photoId);
 
     }
 }
